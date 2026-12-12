@@ -19,13 +19,19 @@ runs:
     - uses: actions/setup-node@v4
       with:
         node-version: 22
+    - name: Resolve npm cache key
+      id: npm_cache_key
+      working-directory: ./firmware
+      shell: bash
+      run: |
+        lockfile_hash=$(sha256sum package-lock.json | cut -d ' ' -f 1)
+        echo "key=$RUNNER_OS-npm-cache-node-modules-$lockfile_hash" >> "$GITHUB_OUTPUT"
     - name: Cache node modules
       uses: actions/cache@v4
-      env:
-        cache-name: cache-node-modules
       with:
         path: ./firmware/node_modules
-        key: ${{ runner.os }}-npm-${{ env.cache-name }}-${{ hashFiles('**/package-lock.json') }}
+        # Post-job cleanup must reuse the key without scanning generated test files.
+        key: ${{ steps.npm_cache_key.outputs.key }}
     - run: npm ci
       working-directory: ./firmware
       shell: bash
@@ -69,7 +75,7 @@ runs:
       if: inputs.install-moddable == 'true'
       run: |
         apt-get update
-        apt-get install -y --no-install-recommends cmake dbus libfreetype6-dev
+        apt-get install -y --no-install-recommends cmake dbus libfreetype6-dev python3 unzip
       shell: bash
     - name: Install fontbm
       if: inputs.install-moddable == 'true'

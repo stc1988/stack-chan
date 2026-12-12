@@ -55,6 +55,10 @@ build steps explicitly source `$IDF_PATH/export.sh`. Other steps use the image's
 `MODDABLE` and `PATH` directly; no `xs-dev-export.sh` is created or sourced.
 All container run steps use Bash.
 
+The setup action installs Python and unzip for Emscripten setup. The npm cache
+key is computed once from the firmware lockfile, so post-job cache saving does
+not recursively scan generated test directories with container-owned files.
+
 SDK/ESP-IDF installation caches are removed. Incremental Linux build caches use
 a new namespace including the SDK version, shipped build-tool hashes and linker
 patch hash, so they do not reuse the former runner installation's outputs.
