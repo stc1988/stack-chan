@@ -153,15 +153,22 @@ for (const [name, source] of [
   ['release workflow', releaseWorkflow],
 ]) {
   const workflow = parseYaml(source)
-  const pinnedVersions = Object.values(workflow.jobs ?? {})
-    .flatMap((job) => job.steps ?? [])
-    .filter((step) => step.uses === './.github/actions/setup' && step.with?.['target-branch'] !== undefined)
-    .map((step) => String(step.with['target-branch']))
-  assert.ok(pinnedVersions.length > 0, `${name} must explicitly pin a Moddable SDK version`)
+  const sdkJobs = Object.entries(workflow.jobs ?? {}).filter(([, job]) =>
+    (job.steps ?? []).some(
+      (step) => step.uses === './.github/actions/setup' && String(step.with?.['install-moddable']) !== 'false'
+    )
+  )
+  assert.ok(sdkJobs.length > 0, `${name} must have a Moddable SDK job`)
+  const pinnedVersions = sdkJobs.map(([jobName, job]) => {
+    const image = typeof job.container === 'string' ? job.container : job.container?.image
+    const version = image?.match(/:(\d+\.\d+\.\d+)-(?:simulator|esp32)(?:@sha256:[a-f0-9]{64})?$/)?.[1]
+    assert.ok(version, `${name} job ${jobName} must use a versioned Moddable CI image`)
+    return version
+  })
   assert.deepEqual(
     new Set(pinnedVersions),
     new Set([moddableVersion]),
-    `${name} Moddable setup pins must match the editor tools version`
+    `${name} Moddable container versions must match the editor tools version`
   )
 }
 console.log('Visual Programming artifacts and pinned dependencies are consistent')

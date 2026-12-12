@@ -118,8 +118,13 @@ jobs:
   test-moddable:
     needs: changes
     if: needs.changes.outputs.firmware == 'true' || github.event_name == 'workflow_dispatch'
-    # Match the Ubuntu 24.04 / Python 3.12 ESP-IDF toolchain cache.
     runs-on: ubuntu-24.04
+    container:
+      # Manifest preflight also resolves ESP32 headers through IDF_PATH.
+      image: ghcr.io/stc1988/moddable-ci:10.1.1-esp32
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -142,19 +147,19 @@ jobs:
       - name: Run manifest preflight
         if: matrix.shard == 0
         working-directory: ./firmware
-        run: source "$HOME/.local/share/xs-dev-export.sh" && node scripts/preflight.mjs --check manifest
+        run: node scripts/preflight.mjs --check manifest
       - name: Run Moddable module tests
         working-directory: ./firmware
         env:
           STACKCHAN_MODULE_TEST_SHARD_INDEX: ${{ matrix.shard }}
           STACKCHAN_MODULE_TEST_SHARD_TOTAL: 2
           STACKCHAN_MODULE_TEST_LOG_DIR: dist/test-logs
-        run: source "$HOME/.local/share/xs-dev-export.sh" && node scripts/preflight.mjs --check xs
+        run: node scripts/preflight.mjs --check xs
 
       - name: Build package MOD regression fixtures
         if: matrix.shard == 0
         working-directory: ./firmware
-        run: source "$HOME/.local/share/xs-dev-export.sh" && node scripts/preflight.mjs --check package
+        run: node scripts/preflight.mjs --check package
 
       - name: Upload simulator test logs
         if: always()
@@ -169,8 +174,12 @@ jobs:
   test-smoke:
     needs: changes
     if: needs.changes.outputs.firmware == 'true' || github.event_name == 'workflow_dispatch'
-    # Match the Ubuntu 24.04 / Python 3.12 ESP-IDF toolchain cache.
     runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/stc1988/moddable-ci:10.1.1-simulator
+    defaults:
+      run:
+        shell: bash
     env:
       STACKCHAN_LIN_SMOKE_CLEAN: "0"
     steps:
@@ -190,16 +199,16 @@ jobs:
             ${{ steps.setup.outputs.moddable-cache-key }}-lin-smoke-v1-
       - name: Smoke test Linux simulator startup
         working-directory: ./firmware
-        run: source "$HOME/.local/share/xs-dev-export.sh" && npm run smoke:lin
+        run: npm run smoke:lin
       - name: Compare native Avatar DSL pixels and lifecycle
         working-directory: ./firmware
-        run: source "$HOME/.local/share/xs-dev-export.sh" && npm run test:avatar-dsl:native:render
+        run: npm run test:avatar-dsl:native:render
       - name: Compare strict groups, continuous damage, and historical preset pixels
         working-directory: ./firmware
-        run: source "$HOME/.local/share/xs-dev-export.sh" && npm run test:avatar-dsl:groups:rotations
+        run: npm run test:avatar-dsl:groups:rotations
       - name: Smoke test mini app on Linux simulator
         working-directory: ./firmware
-        run: source "$HOME/.local/share/xs-dev-export.sh" && npm run smoke:mini-app:lin
+        run: npm run smoke:mini-app:lin
 
   test:
     if: always()
@@ -229,16 +238,23 @@ jobs:
           done
 
   web-visual:
-    # Match the Ubuntu 24.04 / Python 3.12 ESP-IDF toolchain cache.
     runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/stc1988/moddable-ci:10.1.1-simulator
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          target-branch: "10.1.1"
           install-emscripten: "true"
+      - name: Install browser for visual tests
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends chromium
       - name: Install web test dependencies
         working-directory: ./firmware
         run: npm --prefix ../web ci
@@ -247,7 +263,7 @@ jobs:
         run: npm --prefix ../web audit --audit-level=high
       - name: Build WebAssembly simulator
         working-directory: ./firmware
-        run: source "$HOME/.local/share/xs-dev-export.sh" && node scripts/preflight.mjs --check wasm
+        run: node scripts/preflight.mjs --check wasm
       - name: Run responsive and editor browser tests
         working-directory: ./firmware
         run: |
