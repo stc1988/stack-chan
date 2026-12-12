@@ -6,7 +6,8 @@ Install the hook from the repository root with:
 
 Use the same Linux/WSL environment as CI: Node 22, installed firmware and web npm
 dependencies, the pinned Moddable SDK and ESP-IDF, Emscripten, Linux simulator
-dependencies, and Chromium for visual tests. See the setup action for versions.
+dependencies, and Chromium for visual tests. See the setup action and
+[CI toolchain containers](ci-containers.md) for versions and image prerequisites.
 The hook does not install dependencies or flash hardware.
 
 The hook validates the checked-out commit against the remote OID supplied by Git.

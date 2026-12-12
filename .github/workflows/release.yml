@@ -24,8 +24,12 @@ concurrency:
 
 jobs:
   build-release-assets:
-    # Match the Ubuntu 24.04 / Python 3.12 ESP-IDF toolchain cache.
     runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/stc1988/moddable-ci:10.1.1-esp32
+    defaults:
+      run:
+        shell: bash
     outputs:
       version: ${{ steps.metadata.outputs.version }}
     steps:
@@ -59,11 +63,9 @@ jobs:
           git merge-base --is-ancestor "$tagged_commit" refs/remotes/origin/main
       - name: Setup firmware toolchain
         uses: ./.github/actions/setup
-        with:
-          target-branch: "10.1.1"
       - name: Build firmware bundle
         working-directory: ./firmware
-        run: source "$HOME/.local/share/xs-dev-export.sh" && npm run bundle
+        run: source "$IDF_PATH/export.sh" && npm run bundle
       - name: Verify bundled targets
         working-directory: ./firmware
         run: |
